@@ -1,0 +1,6 @@
+# Census laboratory policy: the court's own Blood Mock on loopback.
+scheme http
+host 127.0.0.1
+port 8811
+allow_http true
+allow_private true

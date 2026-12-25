@@ -1,0 +1,37 @@
+name: blood-census
+version: 0.1.0
+status: cast
+purpose: Read one XRPL account's information (account_info) from a public node and render it in a normalized shape with provenance — integer drops arithmetic, lsf flag names, and a witness line.
+stance: open-local
+capabilities:
+  - pkg/http (declared by the package — Clock, Fs, Net, Process, Random, Scheduler)
+  - std.sys.Fs
+  - std.sys.Clock
+  - std.sys.Stdio
+declared_vs_enforced:
+  declared: pkg/http's wide capability set (Clock, Fs, Net, Process, Random, Scheduler), reported as declared, not hidden; plus this spell's own Fs read of the policy file and the Clock
+  enforced: the Gate judgement runs before the request is built and a DENY ends the run with no wire contact; the parsed policy becomes the ClientFetchConfig, so judge and client read the same document in the same run; the response limit is enforced by pkg/http at the wire; the spell's code expresses exactly one read method and no transaction, signature, or submission path exists in it
+prohibited:
+  - signing
+  - transaction_submission
+  - https (pkg/tls is unaudited)
+  - retries
+deterministic: true
+inputs:
+  argv: the policy file path, the account, then an optional node URL (default http://s.altnet.rippletest.net:51234/)
+outputs:
+  stdout: a CENSUS line and a WITNESS line on success; the Gate DENY line verbatim; or a CENSUS_ERROR / POLICY_ERROR line
+  exit_code: 0 on a rendered census, 1 on a denial or a node or transport error, 2 on an account-shape, policy, or usage error
+limits:
+  response_bytes: 262144, enforced at the wire by pkg/http
+  timeout_ms: 20000
+  requests_per_run: 1
+verification:
+  unit_tests: { required: true, result: "pass, 6 of 6 (both response shapes decode, integer drops rendering, lsf flag names, the account shape check, the full census block)" }
+  negative_tests: { required: true, result: "pass, a denying policy earns DENY with no wire contact; a malformed account earns the shape error before any judgement; a checksum-valid unknown account earns the node's own actNotFound, rendered verbatim" }
+  property_tests: { required: true, result: "pass, the cross-check's Python render agrees with the Blood render on the recorded fixture and on the live account" }
+  independent_implementation: { required: true, result: "pass, census.py agrees on the lab fixture block, the denial, the shape refusal, the live testnet census against a curl control, and the actNotFound rendering" }
+  independent_review: { required: true, result: pending }
+communion:
+  speaks_to: [COM-03, COM-06, COM-07, COM-11]
+  gates_passed: none — the COM battery stands 0/12

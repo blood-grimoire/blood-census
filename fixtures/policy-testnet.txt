@@ -1,0 +1,10 @@
+# Census testnet policy: one named public testnet node, plain HTTP.
+# allow_private is true for the resolution layer only: this VM resolves
+# public names into the sandbox proxy range, and pkg/http refuses
+# non-global resolved addresses without it. The exception is written
+# here, in the open, and the host line above it is exact.
+scheme http
+host s.altnet.rippletest.net
+port 51234
+allow_http true
+allow_private true

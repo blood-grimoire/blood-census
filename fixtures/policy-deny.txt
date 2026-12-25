@@ -1,0 +1,5 @@
+# Census denial policy: names one https host and nothing else.
+# The loopback Mock URL earns DENY rule=cleartext_http under it.
+scheme https
+host example.com
+port 443
