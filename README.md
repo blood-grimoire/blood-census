@@ -1,5 +1,7 @@
 # blood-census
 
+<p align="center"><img src="assets/logo.png" width="280"></p>
+
 **Status: 📜 PROPOSED** — named in the third writing (the Ledger writing), from SOL's strategic review of 2026-12-25. Not yet cast.
 
 **Capabilities:** to be declared when cast.
