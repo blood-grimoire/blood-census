@@ -409,6 +409,7 @@ struct AccountData {
 struct RpcResult {
     account_data: Option<AccountData>,
     error: Option<str>,
+    ledger_current_index: Option<u64>,
     ledger_index: Option<u64>,
     status: Option<str>,
     validated: Option<bool>,
@@ -503,7 +504,17 @@ pub fn render(resp: CensusResponse, node: str, retrieved_unix: i64) -> (str, u8)
             if data.Balance != "0" && drops == 0 {
                 ("CENSUS_ERROR error=bad_balance node=$node\n", 1)
             } else {
-                let ledger = r.ledger_index ?? 0
+                // The ledger reference arrives under either of two
+                // names, and the name depends on the node's build:
+                // ledger_index on the validated answer this spell
+                // requests, ledger_current_index on builds that name
+                // the current ledger instead. Accept either, in the
+                // Batch B fallback shape (Blood Mirror, Blood Oracle):
+                // current first, then the plain index, then zero.
+                // Patch 0.1.1 — before the patch this spell read
+                // ledger_index alone, and against a node answering
+                // under the other name the witness printed 0.
+                let ledger = r.ledger_current_index ?? (r.ledger_index ?? 0)
                 let valid = r.validated ?? false
                 let xrp = render_xrp(drops)
                 let names = flag_names(data.Flags)
@@ -635,6 +646,21 @@ test "the account shape check is shape only" {
     assert !account_shape_ok("x4p5dvZ9qg4Uy5Ct8GZFDkqmvam52rvEML")
     assert !account_shape_ok("r4p5dvZ9qg4Uy5Ct8GZFDkqmvam52rvEM0")
     assert !account_shape_ok("r4p5dvZ9qg4Uy5Ct8GZFDkqmvam52rvE L")
+}
+
+test "the ledger_current_index name also decodes (patch 0.1.1)" {
+    let text = "{\"result\":{\"account_data\":{\"Account\":\"r4p5dvZ9qg4Uy5Ct8GZFDkqmvam52rvEML\",\"Balance\":\"98999990\",\"Flags\":0,\"OwnerCount\":0,\"Sequence\":792138},\"ledger_current_index\":792431,\"status\":\"success\",\"validated\":true}}"
+    let resp = decode_response(text)?
+    assert resp.result.ledger_index is None
+    assert resp.result.ledger_current_index == .Some(792431)
+}
+
+test "the current-named ledger renders in the witness (patch 0.1.1)" {
+    let text = "{\"result\":{\"account_data\":{\"Account\":\"r4p5dvZ9qg4Uy5Ct8GZFDkqmvam52rvEML\",\"Balance\":\"98999990\",\"Flags\":0,\"OwnerCount\":0,\"Sequence\":792138},\"ledger_current_index\":792431,\"status\":\"success\",\"validated\":true}}"
+    let resp = decode_response(text)?
+    let (out, code) = render(resp, "http://node/", 1766700000)
+    assert code == 0
+    assert out == "CENSUS account=r4p5dvZ9qg4Uy5Ct8GZFDkqmvam52rvEML balance_drops=98999990 balance_xrp=98.999990 sequence=792138 flags=0 flag_names=none\nWITNESS node=http://node/ ledger_index=792431 retrieved_unix=1766700000 validated=true\n"
 }
 
 test "the recorded account renders its census block" {

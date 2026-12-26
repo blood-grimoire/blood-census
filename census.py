@@ -7,6 +7,11 @@ against the court's Blood Mock (the recorded fixture), against the live
 XRPL testnet node, and against a checksum-valid address that does not
 exist, and compares with controls this script fetches itself.
 
+Patch 0.1.1 adds two cases: the Mock serving the same response with
+the ledger reference under its other name (ledger_current_index), and
+a live witness check that holds the spell's witness ledger index
+against a server_info control fetched from the same node.
+
 Usage: python3 census.py check
 Every line must read AGREE.
 """
@@ -23,6 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MOCK = os.path.join(HERE, "..", "blood-mock", "blood_mock")
 CENSUS = os.path.join(HERE, "blood_census")
 PORT = 8811
+PORT_CURRENT = 8812
 NODE = "http://s.altnet.rippletest.net:51234/"
 ACCOUNT = "r4p5dvZ9qg4Uy5Ct8GZFDkqmvam52rvEML"
 ALPHABET = "rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz"
@@ -81,6 +87,10 @@ def account_info(account, url=NODE):
                      "params": [{"account": account, "ledger_index": "validated"}]}, url)
 
 
+def server_info(url=NODE):
+    return curl_rpc({"method": "server_info", "params": [{}]}, url)
+
+
 def run_census(args):
     return subprocess.run([CENSUS] + args, capture_output=True, text=True, timeout=60)
 
@@ -128,6 +138,23 @@ def main():
     finally:
         server.kill()
 
+    # Patch 0.1.1: the same recorded response with the ledger reference
+    # under its other name. The witness must name the same ledger.
+    variant = json.load(open(os.path.join(HERE, "fixtures", "recorded-account-info-current.json")))
+    server = subprocess.Popen([MOCK, os.path.join(HERE, "fixtures", "mock-account-info-current.json"),
+                               str(PORT_CURRENT)],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        line = server.stdout.readline().strip()
+        assert line == f"MOCK listening on 127.0.0.1:{PORT_CURRENT} fixtures=1", line
+        time.sleep(0.2)
+        lab_url = f"http://127.0.0.1:{PORT_CURRENT}/"
+        proc = run_census(["fixtures/policy-lab-current.txt", ACCOUNT, lab_url])
+        ok, detail = block_matches(proc, want_line, variant["result"]["ledger_current_index"], lab_url)
+        results.append(report("lab fixture ledger_current_index fallback", ok and proc.returncode == 0, detail))
+    finally:
+        server.kill()
+
     proc = run_census(["fixtures/policy-testnet.txt", "r4p5dvZ9qg4Uy5Ct8GZFDkqmvam52rvEM0"])
     results.append(report("account shape refused",
                           proc.stdout.startswith("CENSUS_ERROR account_shape") and proc.returncode == 2,
@@ -142,6 +169,23 @@ def main():
     lines = proc.stdout.splitlines()
     ok = proc.returncode == 0 and len(lines) == 2 and lines[0] == census_line(control["account_data"])
     results.append(report("live testnet census", ok, f"stdout={proc.stdout!r} control={control['account_data']!r}"))
+
+    # Patch 0.1.1: the witness ledger index, held against a server_info
+    # control from the same node. The index must be non-zero (the
+    # pre-patch failure printed 0) and stand within a few ledgers of
+    # the node's own validated sequence, read right after the census.
+    proc = run_census(["fixtures/policy-testnet.txt", ACCOUNT])
+    info = server_info()["result"]["info"]
+    node_seq = info["validated_ledger"]["seq"]
+    wparts = {}
+    wlines = proc.stdout.splitlines()
+    if len(wlines) == 2:
+        wparts = dict(kv.split("=", 1) for kv in wlines[1].split(" ") if "=" in kv)
+    witness = int(wparts.get("ledger_index", "0"))
+    ok = (proc.returncode == 0 and witness > 0 and abs(witness - node_seq) <= 10
+          and abs(witness - control["ledger_index"]) <= 10)
+    results.append(report("live witness ledger index (server_info control)", ok,
+                          f"witness={witness} server_info_seq={node_seq} account_info_index={control['ledger_index']}"))
 
     ghost = make_address(bytes(range(1, 21)))
     control = account_info(ghost)["result"]

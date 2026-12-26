@@ -1,0 +1,7 @@
+# Census laboratory policy, patch 0.1.1: the court's own Blood Mock on
+# loopback, second port, serving the ledger_current_index variant.
+scheme http
+host 127.0.0.1
+port 8812
+allow_http true
+allow_private true

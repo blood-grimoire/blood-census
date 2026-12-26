@@ -45,6 +45,7 @@ The account meets a shape check before the wire. The check asks three things: th
 - The balance renders from integer drops only. Whole XRP is drops divided by 1,000,000. The fraction is the remainder padded to six digits. No float ever touches the number.
 - Flag names follow the ledger's `lsf` bits: passwordSpent, requireDestTag, requireAuth, disallowXRP, disableMaster, noFreeze, globalFreeze, defaultRipple, depositAuth, allowTrustLineClawback. No set bits render as `none`.
 - The witness line names the node, the ledger index the node answered from, the retrieval time from this machine's clock as Unix seconds, and the node's validated flag. Provenance is part of the output, not an afterthought.
+- The ledger reference arrives under either of two names, and the name depends on the node's build: `ledger_index`, or `ledger_current_index`. The spell accepts either, in the Batch B fallback shape: current first, then the plain index, then zero. Before patch 0.1.1 the spell read `ledger_index` alone, and against a node answering under the other name the witness printed 0. The patch, its reason, and its receipts stand in README.md.
 - The response decodes through `@derive(std.Json)` structs whose field names keep XRPL's PascalCase (`Account`, `Balance`, `Flags`, `Sequence`). Absent members decode as `Option` fields. Unknown members are ignored.
 
 ## Limits

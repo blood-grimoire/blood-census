@@ -1,5 +1,5 @@
 name: blood-census
-version: 0.1.0
+version: 0.1.1
 status: cast
 purpose: Read one XRPL account's information (account_info) from a public node and render it in a normalized shape with provenance — integer drops arithmetic, lsf flag names, and a witness line.
 stance: open-local
@@ -27,10 +27,10 @@ limits:
   timeout_ms: 20000
   requests_per_run: 1
 verification:
-  unit_tests: { required: true, result: "pass, 6 of 6 (both response shapes decode, integer drops rendering, lsf flag names, the account shape check, the full census block)" }
+  unit_tests: { required: true, result: "pass, 8 of 8 (both response shapes decode, integer drops rendering, lsf flag names, the account shape check, the full census block, and the two ledger_current_index patch tests added in 0.1.1)" }
   negative_tests: { required: true, result: "pass, a denying policy earns DENY with no wire contact; a malformed account earns the shape error before any judgement; a checksum-valid unknown account earns the node's own actNotFound, rendered verbatim" }
   property_tests: { required: true, result: "pass, the cross-check's Python render agrees with the Blood render on the recorded fixture and on the live account" }
-  independent_implementation: { required: true, result: "pass, census.py agrees on the lab fixture block, the denial, the shape refusal, the live testnet census against a curl control, and the actNotFound rendering" }
+  independent_implementation: { required: true, result: "pass, census.py agrees on the lab fixture block, the ledger_current_index fallback fixture (patch 0.1.1), the denial, the shape refusal, the live testnet census against a curl control, the live witness ledger index against a server_info control (patch 0.1.1), and the actNotFound rendering — seven cases" }
   independent_review: { required: true, result: pending }
 communion:
   speaks_to: [COM-03, COM-06, COM-07, COM-11]

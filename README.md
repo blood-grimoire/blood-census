@@ -31,13 +31,25 @@ The headline proof is a **live read**. The recorded fixture in `fixtures/` (a re
 
 - `python3 census.py check` — every line must read AGREE
 
-## Receipts (2026-12-25)
+## Patch 0.1.1 (2026-12-25) — the witness ledger name
 
-- `blood check` ok · `blood lint` 0 findings · `blood test` **6/6** (both response shapes decode through `@derive(std.Json)`, integer drops rendering, lsf flag names, the shape check, the full census block)
+Batch B's cross-checks found that a node's ledger reference travels under either of two names, and the name depends on the node's build: `ledger_index` on the validated answer this spell requests, `ledger_current_index` on builds that name the current ledger instead. Five Batch B spells took the fallback fix after live runs exposed witnesses reading 0. Census, cast earlier, read `ledger_index` alone — against a node answering under the other name, its witness would have printed 0 the same way.
+
+The patch adds `ledger_current_index` to the decode struct and resolves the witness in the Batch B fallback shape (Blood Mirror, Blood Oracle): current first, then the plain index, then zero. Two unit tests cover the new name. The cross-check gains two cases: the Mock serving the same recorded response with the reference under the other name, and a live witness check that holds the spell's witness ledger index against a `server_info` control fetched from the same node — non-zero, and within a few ledgers of the node's own validated sequence. The spell's one method is unchanged: Census still speaks only `account_info`. The `server_info` call belongs to the cross-check, not to the spell.
+
+## Receipts (2026-12-25, patch 0.1.1)
+
+- `blood check` ok · `blood lint` 0 findings · `blood test` **8/8** (both response shapes decode through `@derive(std.Json)`, integer drops rendering, lsf flag names, the shape check, the full census block, and the two `ledger_current_index` patch tests)
+- Binary: `blood_census`, 1,849,152 bytes, native ELF
+- Lab run: Blood Mock served the recorded fixture and the spell rendered its block, ledger 792431, witness line complete; the Mock also served the `ledger_current_index` variant and the witness named the same ledger
+- Live run: the spell read the account from the public testnet node (ledger 795468 at the patch run) and matched the curl control on account, balance, sequence, and flags; the witness ledger index stood non-zero against the `server_info` control; a checksum-valid unknown account earned the node's own `actNotFound`, rendered verbatim; the denying policy earned `DENY rule=cleartext_http` with no wire contact
+- Cross-check: `census.py check` — **AGREE** on all seven cases
+
+### Receipts at the cast (2026-12-25, 0.1.0)
+
+- `blood check` ok · `blood lint` 0 findings · `blood test` **6/6**
 - Binary: `blood_census`, 1,847,296 bytes, native ELF
-- Lab run: Blood Mock served the recorded fixture and the spell rendered its block, ledger 792431, witness line complete
-- Live run: the spell read the account from the public testnet node (ledger 792793 at the run) and matched the curl control on account, balance, sequence, and flags; a checksum-valid unknown account earned the node's own `actNotFound`, rendered verbatim; the denying policy earned `DENY rule=cleartext_http` with no wire contact
-- Cross-check: `census.py check` — **AGREE** on all five cases
+- Live run: ledger 792793 at the run, matched the curl control; cross-check **AGREE** on all five cases
 
 ## The law
 
